@@ -1,0 +1,11 @@
+const fs=require('fs'),vm=require('vm'),assert=require('assert');
+const html=fs.readFileSync(__dirname+'/public/index.html','utf8');
+const match=html.match(/function recommendProductSize\(id\)\{[\s\S]*?\nfunction pick\(btn\)/);
+assert(match,'recommendation function exists');
+const fn=match[0].replace(/\nfunction pick\(btn\)$/,'');
+let message='',picked='';
+const fields={measureHeight:{value:''},measureWeight:{value:''},measureChest:{value:'99'},measureWaist:{value:'85'},measureShoulder:{value:''},measureHip:{value:''}};
+const result={set innerHTML(v){message=v},set textContent(v){message=v}};
+const context={DB:{products:[{id:101,sizes:{S:2,M:3,L:0,XL:1},sizeChart:{S:{chest:92,waist:78},M:{chest:100,waist:86},L:{chest:106,waist:92},XL:{chest:112,waist:98}}}]},document:{getElementById(id){return fields[id]|| (id==='sizeRecoResult'?result:null)},querySelectorAll(){return[]}},toast(){},pick(){}};
+vm.createContext(context);vm.runInContext(fn,context);context.recommendProductSize(101);assert(message.includes('M'),message);console.log('nearest available chart size: PASS');
+context.DB.products[0].sizeChart={};context.recommendProductSize(101);assert(message.includes('لا يوجد جدول'),message);console.log('no fabricated recommendation without chart: PASS');

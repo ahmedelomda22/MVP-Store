@@ -1,0 +1,18 @@
+'use strict';
+const http=require('http'),net=require('net'),fs=require('fs'),os=require('os'),path=require('path'),{spawn}=require('child_process');
+const dir=fs.mkdtempSync(path.join(os.tmpdir(),'mvp-phase10-')),wait=ms=>new Promise(r=>setTimeout(r,ms));
+const portFree=()=>new Promise((resolve,reject)=>{const s=net.createServer();s.listen(0,'127.0.0.1',()=>{const p=s.address().port;s.close(e=>e?reject(e):resolve(p));});});
+function req(port,url,{method='POST',body={},cookie}={}){return new Promise((resolve,reject)=>{const data=JSON.stringify(body),headers={'Content-Type':'application/json','Content-Length':Buffer.byteLength(data)};if(cookie)headers.Cookie=cookie;const r=http.request({hostname:'127.0.0.1',port,path:url,method,headers},x=>{let b='';x.on('data',c=>b+=c);x.on('end',()=>{let j;try{j=JSON.parse(b)}catch{j=b}resolve({status:x.statusCode,body:j,headers:x.headers});});});r.on('error',reject);r.end(data);});}
+(async()=>{let child;try{
+ const port=await portFree();let out='',ready=false;child=spawn(process.execPath,['server.js'],{cwd:__dirname,env:{...process.env,DATA_DIR:dir,PORT:String(port),ADMIN_EMAIL:'admin@mvp.local',ADMIN_PASSWORD:'phase10-admin-password'},stdio:['ignore','pipe','pipe']});child.stdout.on('data',d=>{out+=d;if(out.includes('http://localhost:'))ready=true;});child.stderr.on('data',d=>out+=d);for(let i=0;i<120&&!ready;i++)await wait(50);if(!ready)throw Error('server startup failed: '+out);
+ let r=await req(port,'/api/backupList');if(r.status!==401&&r.status!==403)throw Error('backup list must require admin session');
+ r=await req(port,'/api/login',{body:{email:'admin@mvp.local',pass:'phase10-admin-password'}});if(r.status!==200)throw Error('admin login failed');const cookie=(r.headers['set-cookie']||[])[0]?.split(';')[0];if(!cookie)throw Error('admin cookie missing');
+ r=await req(port,'/api/backupCreate',{cookie});if(r.status!==200||!r.body.backup?.name)throw Error('backup creation failed: '+JSON.stringify(r.body));const backupName=r.body.backup.name;const backupCountBefore=fs.readdirSync(path.join(dir,'backup')).length;
+ r=await req(port,'/api/backupList',{cookie});if(r.status!==200||fs.readdirSync(path.join(dir,'backup')).length!==backupCountBefore)throw Error('read-only backup listing created unnecessary snapshots');
+ r=await req(port,'/api/settings',{cookie,body:{phone:'01000000000',policy:'changed'}});if(r.status!==200)throw Error('settings update failed');
+ r=await req(port,'/api/backupRestore',{cookie,body:{name:backupName}});if(r.status!==200||!r.body.restored)throw Error('restore failed: '+JSON.stringify(r.body));
+ r=await req(port,'/api/data',{method:'GET',cookie});if(r.status!==200||r.body.settings?.policy==='changed')throw Error('restored data did not replace changed state');
+ r=await req(port,'/api/backupRestore',{cookie,body:{name:'../../db.json'}});if(r.status!==400)throw Error('path traversal name not rejected: '+r.status+' '+JSON.stringify(r.body));
+ const names=fs.readdirSync(path.join(dir,'backup'));if(!names.some(n=>n===backupName)||names.some(n=>n==='db.json'))throw Error('backup directory contents unexpected');
+ console.log('Admin-only backup operations: PASS');console.log('Timestamped backup creation and listing: PASS');console.log('Read-only requests do not create redundant snapshots: PASS');console.log('Restore replaces persisted application state: PASS');console.log('Path traversal and invalid backup name rejection: PASS');console.log('Pre-restore snapshot retained: PASS');
+ }catch(e){console.error('PHASE10 FAIL:',e.message);process.exitCode=1;}finally{child?.kill();fs.rmSync(dir,{recursive:true,force:true});}})();

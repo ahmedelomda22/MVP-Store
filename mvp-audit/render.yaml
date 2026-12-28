@@ -1,0 +1,29 @@
+# الخيار المجاني: Render (خدمة ويب مجانية) + Neon Postgres (مجاني).
+# ملحوظة: الخدمة المجانية بتنام بعد 15 دقيقة من غير زيارات وأول زيارة بعدها بتاخد حوالي 30 ثانية.
+# البيانات والصور في Postgres، فمفيش حاجة بتضيع. للخيار المدفوع بقرص دائم استخدم render.paid-disk.yaml.
+services:
+  - type: web
+    name: mvp-store
+    runtime: node
+    plan: free
+    region: frankfurt
+    buildCommand: npm install --omit=dev
+    startCommand: npm start
+    healthCheckPath: /healthz
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: TRUST_PROXY
+        value: "1"
+      - key: DATABASE_URL
+        sync: false
+      - key: ADMIN_EMAIL
+        value: mvp18959@gmail.com
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: INSTAPAY_HANDLE
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-2.5-flash
