@@ -1,0 +1,18 @@
+{
+  "name": "mvp-store",
+  "private": true,
+  "scripts": {
+    "start": "node start.js",
+    "test": "node run-tests.js",
+    "test:all": "node --check server.js && node --check database.js && node PHASE3_TEST.js && node PHASE4_TEST.js && node PHASE5_TEST.js && node PHASE6_TEST.js && node PHASE7_TEST.js && node PHASE8_TEST.js && node PHASE9_TEST.js && node PHASE10_TEST.js && node PHASE11_TEST.js && node PHASE12_TEST.js && node PHASE13_TEST.js && node PHASE14_TEST.js && node PHASE15_TEST.js && node PHASE16_TEST.js && node PHASE17_TEST.js && node --check PHASE18_TEST.js && node PHASE18_TEST.js && node --check PHASE19_TEST.js && node PHASE19_TEST.js && node PHASE20_TEST.js && node PG_MODE_TEST.js",
+    "test:browser": "node E2E_BROWSER.js && node E2E_PAYMENT_REJECT.js",
+    "test:pg-real": "node PG_SMOKE_TEST.js",
+    "migrate:pg": "node migrate-to-postgres.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "pg": "^8.13.0"
+  }
+}
